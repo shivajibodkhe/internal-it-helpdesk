@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="//unpkg.com/alpinejs" defer></script>
+    <?!= include('Styles'); ?>
+  </head>
+  <body class="bg-slate-50 text-slate-900">
+    <div x-data="helpdeskApp()" x-init="init()" class="min-h-screen">
+      <div class="grid min-h-screen lg:grid-cols-[248px_minmax(0,1fr)]">
+        <aside class="border-b border-slate-200 bg-white lg:border-b-0 lg:border-r">
+          <div class="px-5 py-5">
+            <p class="text-xs font-semibold uppercase tracking-wide text-teal-700">Internal Ops</p>
+            <h1 class="mt-2 text-xl font-semibold text-slate-900" x-text="state.app.toolName || 'IT Helpdesk'"></h1>
+            <p class="mt-1 text-sm text-slate-500" x-text="state.app.companyName || 'Your Company'"></p>
+          </div>
+          <nav class="px-3 pb-5">
+            <button type="button" @click="view='dashboard'" :class="navClass('dashboard')" class="mb-2 w-full rounded-md px-3 py-2 text-left text-sm font-medium">Dashboard</button>
+            <button type="button" @click="view='new-ticket'" :class="navClass('new-ticket')" class="mb-2 w-full rounded-md px-3 py-2 text-left text-sm font-medium">Raise Ticket</button>
+            <button type="button" @click="view='tickets'" :class="navClass('tickets')" class="mb-2 w-full rounded-md px-3 py-2 text-left text-sm font-medium">Track Tickets</button>
+            <button type="button" @click="view='setup-guide'" :class="navClass('setup-guide')" class="mb-2 w-full rounded-md px-3 py-2 text-left text-sm font-medium">Setup Guide</button>
+            <button type="button" @click="view='user-guide'" :class="navClass('user-guide')" class="mb-2 w-full rounded-md px-3 py-2 text-left text-sm font-medium">User Guide</button>
+            <button type="button" @click="view='admin-guide'" :class="navClass('admin-guide')" class="mb-2 w-full rounded-md px-3 py-2 text-left text-sm font-medium">Admin Guide</button>
+            <button type="button" x-show="state.user.canManage" @click="exportData()" class="w-full rounded-md border border-slate-200 px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:border-teal-600 hover:text-teal-700">Export Data</button>
+          </nav>
+          <div class="border-t border-slate-200 px-5 py-4 text-sm text-slate-600">
+            <p class="font-medium text-slate-800" x-text="state.user.name || 'Loading user'"></p>
+            <p class="mt-1" x-text="state.user.email || ''"></p>
+            <p class="mt-1 inline-flex rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700" x-text="state.user.role || ''"></p>
+          </div>
+        </aside>
+
+        <main class="min-w-0">
+          <header class="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
+            <div class="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <div>
+                <h2 class="text-lg font-semibold text-slate-900" x-text="pageTitle()"></h2>
+                <p class="text-sm text-slate-500">Google Form intake, Gemini triage, IT assignment, and status tracking.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" @click="refreshData()" class="rounded-md border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-teal-600 hover:text-teal-700">Refresh</button>
+                <button type="button" @click="runSetup()" x-show="state.user.role === 'Admin'" class="rounded-md bg-teal-700 px-3 py-2 text-sm font-medium text-white transition hover:bg-teal-800">Run Setup</button>
+              </div>
+            </div>
+          </header>
+
+          <section class="px-4 py-5 sm:px-6">
+            <div x-show="banner.message" class="mb-4 rounded-md border px-4 py-3 text-sm" :class="banner.success ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800'">
+              <p x-text="banner.message"></p>
+            </div>
+
+            <div x-show="loading" class="rounded-md border border-slate-200 bg-white px-4 py-6 text-sm text-slate-500">
+              Loading helpdesk data...
+            </div>
+
+            <template x-if="!loading">
+              <div>
+                <section x-show="view === 'dashboard'">
+                  <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+                    <template x-for="card in dashboardCards()" :key="card.label">
+                      <div class="rounded-md border border-slate-200 bg-white px-4 py-4">
+                        <p class="text-sm text-slate-500" x-text="card.label"></p>
+                        <p class="mt-2 text-3xl font-semibold text-slate-900" x-text="card.value"></p>
+                      </div>
+                    </template>
+                  </div>
+
+                  <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
+                    <div>
+                      <div class="mb-3 flex items-center justify-between">
+                        <h3 class="text-base font-semibold text-slate-900">Recent Tickets</h3>
+                        <button type="button" @click="view='tickets'" class="text-sm font-medium text-teal-700 hover:text-teal-800">View all</button>
+                      </div>
+                      <div class="overflow-x-auto rounded-md border border-slate-200 bg-white">
+                        <table class="min-w-full text-left text-sm">
+                          <thead class="bg-slate-50 text-slate-500">
+                            <tr>
+                              <th class="px-4 py-3 font-medium">Ticket</th>
+                              <th class="px-4 py-3 font-medium">Subject</th>
+                              <th class="px-4 py-3 font-medium">Priority</th>
+                              <th class="px-4 py-3 font-medium">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <template x-for="ticket in state.tickets.slice(0, 6)" :key="ticket['Ticket ID']">
+                              <tr class="border-t border-slate-100">
+                                <td class="px-4 py-3 font-medium text-slate-800" x-text="ticket['Ticket ID']"></td>
+                                <td class="px-4 py-3 text-slate-600" x-text="ticket.Subject"></td>
+                                <td class="px-4 py-3"><span class="rounded-md px-2 py-1 text-xs font-semibold" :class="priorityBadgeClass(ticket.Priority)" x-text="ticket.Priority"></span></td>
+                                <td class="px-4 py-3"><span class="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700" x-text="ticket.Status"></span></td>
+                              </tr>
+                            </template>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <div>
+                      <h3 class="mb-3 text-base font-semibold text-slate-900">Status Breakdown</h3>
+                      <div class="rounded-md border border-slate-200 bg-white">
+                        <template x-for="row in state.dashboard.statusBreakdown || []" :key="row.label">
+                          <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3 last:border-b-0">
+                            <span class="text-sm text-slate-600" x-text="row.label"></span>
+                            <span class="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700" x-text="row.count"></span>
+                          </div>
+                        </template>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <section x-show="view === 'new-ticket'" class="max-w-4xl">
+                  <div class="rounded-md border border-slate-200 bg-white">
+                    <div class="border-b border-slate-200 px-5 py-4">
+                      <h3 class="text-base font-semibold text-slate-900">Raise a Ticket</h3>
+                      <p class="mt-1 text-sm text-slate-500">Gemini will suggest priority and the system will auto-assign an IT owner.</p>
+                    </div>
+                    <form class="grid gap-4 px-5 py-5 md:grid-cols-2" @submit.prevent="submitTicket()">
+                      <label class="block">
+                        <span class="mb-1 block text-sm font-medium text-slate-700">Requester Name</span>
+                        <input x-model="form.requesterName" type="text" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600">
+                      </label>
+                      <label class="block">
+                        <span class="mb-1 block text-sm font-medium text-slate-700">Requester Email</span>
+                        <input x-model="form.requesterEmail" type="email" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600">
+                      </label>
+                      <label class="block">
+                        <span class="mb-1 block text-sm font-medium text-slate-700">Department</span>
+                        <input x-model="form.department" type="text" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600">
+                      </label>
+                      <label class="block">
+                        <span class="mb-1 block text-sm font-medium text-slate-700">Location</span>
+                        <input x-model="form.location" type="text" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600">
+                      </label>
+                      <label class="block">
+                        <span class="mb-1 block text-sm font-medium text-slate-700">Category</span>
+                        <select x-model="form.category" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600">
+                          <template x-for="category in state.lookups.categories || []" :key="category">
+                            <option :value="category" x-text="category"></option>
+                          </template>
+                        </select>
+                      </label>
+                      <label class="block">
+                        <span class="mb-1 block text-sm font-medium text-slate-700">Subject</span>
+                        <input x-model="form.subject" type="text" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600">
+                      </label>
+                      <label class="block">
+                        <span class="mb-1 block text-sm font-medium text-slate-700">Impact</span>
+                        <select x-model="form.impact" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600">
+                          <template x-for="level in state.lookups.impactLevels || []" :key="level">
+                            <option :value="level" x-text="level"></option>
+                          </template>
+                        </select>
+                      </label>
+                      <label class="block">
+                        <span class="mb-1 block text-sm font-medium text-slate-700">Urgency</span>
+                        <select x-model="form.urgency" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600">
+                          <template x-for="level in state.lookups.impactLevels || []" :key="level">
+                            <option :value="level" x-text="level"></option>
+                          </template>
+                        </select>
+                      </label>
+                      <label class="block md:col-span-2">
+                        <span class="mb-1 block text-sm font-medium text-slate-700">Description</span>
+                        <textarea x-model="form.description" rows="5" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600"></textarea>
+                      </label>
+                      <label class="block md:col-span-2">
+                        <span class="mb-1 block text-sm font-medium text-slate-700">Attachment URLs</span>
+                        <input x-model="form.attachmentUrls" type="text" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600">
+                      </label>
+                      <div class="md:col-span-2 flex flex-wrap gap-3">
+                        <button type="submit" class="rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-teal-800">Create Ticket</button>
+                        <button type="button" @click="resetForm()" class="rounded-md border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300">Reset</button>
+                      </div>
+                    </form>
+                  </div>
+                </section>
+
+                <section x-show="view === 'tickets'">
+                  <div class="mb-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_180px]">
+                    <input x-model="filters.search" @input.debounce.300ms="loadTickets()" type="text" placeholder="Search ticket, subject, requester" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600">
+                    <select x-model="filters.status" @change="loadTickets()" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600">
+                      <template x-for="status in state.lookups.statuses || []" :key="status">
+                        <option :value="status" x-text="status"></option>
+                      </template>
+                    </select>
+                    <select x-model="filters.priority" @change="loadTickets()" class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600">
+                      <template x-for="priority in state.lookups.priorities || []" :key="priority">
+                        <option :value="priority" x-text="priority"></option>
+                      </template>
+                    </select>
+                  </div>
+
+                  <div class="overflow-x-auto rounded-md border border-slate-200 bg-white">
+                    <table class="min-w-full text-left text-sm">
+                      <thead class="bg-slate-50 text-slate-500">
+                        <tr>
+                          <th class="px-4 py-3 font-medium">Ticket</th>
+                          <th class="px-4 py-3 font-medium">Requester</th>
+                          <th class="px-4 py-3 font-medium">Subject</th>
+                          <th class="px-4 py-3 font-medium">Priority</th>
+                          <th class="px-4 py-3 font-medium">Status</th>
+                          <th class="px-4 py-3 font-medium">Assigned To</th>
+                          <th class="px-4 py-3 font-medium">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <template x-for="ticket in state.tickets" :key="ticket['Ticket ID']">
+                          <tr class="border-t border-slate-100 align-top">
+                            <td class="px-4 py-3 font-medium text-slate-800" x-text="ticket['Ticket ID']"></td>
+                            <td class="px-4 py-3 text-slate-600">
+                              <p x-text="ticket['Requester Name']"></p>
+                              <p class="text-xs text-slate-400" x-text="ticket['Requester Email']"></p>
+                            </td>
+                            <td class="px-4 py-3 text-slate-600">
+                              <p class="font-medium text-slate-800" x-text="ticket.Subject"></p>
+                              <p class="mt-1 text-xs text-slate-400" x-text="ticket.Category + ' | ' + ticket.Department"></p>
+                            </td>
+                            <td class="px-4 py-3"><span class="rounded-md px-2 py-1 text-xs font-semibold" :class="priorityBadgeClass(ticket.Priority)" x-text="ticket.Priority"></span></td>
+                            <td class="px-4 py-3"><span class="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700" x-text="ticket.Status"></span></td>
+                            <td class="px-4 py-3 text-slate-600" x-text="ticket['Assigned To'] || 'Unassigned'"></td>
+                            <td class="px-4 py-3">
+                              <template x-if="state.user.canManage">
+                                <div class="flex flex-col gap-2">
+                                  <select @change="quickStatusUpdate(ticket['Ticket ID'], $event.target.value)" class="rounded-md border border-slate-300 px-2 py-2 text-xs focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600">
+                                    <option value="">Change status</option>
+                                    <template x-for="status in state.lookups.statuses.slice(1)" :key="status">
+                                      <option :value="status" x-text="status"></option>
+                                    </template>
+                                  </select>
+                                  <button type="button" @click="openTicketDetails(ticket)" class="text-left text-xs font-medium text-teal-700 hover:text-teal-800">View details</button>
+                                </div>
+                              </template>
+                              <template x-if="!state.user.canManage">
+                                <button type="button" @click="openTicketDetails(ticket)" class="text-xs font-medium text-teal-700 hover:text-teal-800">View details</button>
+                              </template>
+                            </td>
+                          </tr>
+                        </template>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+
+                <section x-show="view === 'setup-guide'" class="max-w-4xl">
+                  <?!= include('SetupGuide'); ?>
+                </section>
+
+                <section x-show="view === 'user-guide'" class="max-w-4xl">
+                  <?!= include('UserGuide'); ?>
+                </section>
+
+                <section x-show="view === 'admin-guide'" class="max-w-4xl">
+                  <?!= include('AdminGuide'); ?>
+                </section>
+              </div>
+            </template>
+          </section>
+        </main>
+      </div>
+
+      <div x-show="selectedTicket" x-cloak class="fixed inset-0 z-30 bg-slate-900/50 p-4">
+        <div class="mx-auto mt-8 max-w-2xl rounded-md bg-white shadow-xl">
+          <div class="flex items-start justify-between border-b border-slate-200 px-5 py-4">
+            <div>
+              <h3 class="text-base font-semibold text-slate-900" x-text="selectedTicket ? selectedTicket['Ticket ID'] : ''"></h3>
+              <p class="mt-1 text-sm text-slate-500" x-text="selectedTicket ? selectedTicket.Subject : ''"></p>
+            </div>
+            <button type="button" @click="selectedTicket = null" class="rounded-md border border-slate-200 px-3 py-1.5 text-sm text-slate-600">Close</button>
+          </div>
+          <div class="grid gap-4 px-5 py-5 md:grid-cols-2">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Requester</p>
+              <p class="mt-1 text-sm text-slate-700" x-text="selectedTicket ? selectedTicket['Requester Name'] + ' (' + selectedTicket['Requester Email'] + ')' : ''"></p>
+            </div>
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Priority</p>
+              <p class="mt-1 text-sm text-slate-700" x-text="selectedTicket ? selectedTicket.Priority : ''"></p>
+            </div>
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Status</p>
+              <p class="mt-1 text-sm text-slate-700" x-text="selectedTicket ? selectedTicket.Status : ''"></p>
+            </div>
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Assigned To</p>
+              <p class="mt-1 text-sm text-slate-700" x-text="selectedTicket ? selectedTicket['Assigned To'] : ''"></p>
+            </div>
+            <div class="md:col-span-2">
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Description</p>
+              <p class="mt-1 whitespace-pre-wrap text-sm text-slate-700" x-text="selectedTicket ? selectedTicket.Description : ''"></p>
+            </div>
+            <div class="md:col-span-2">
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">AI Priority Reason</p>
+              <p class="mt-1 text-sm text-slate-700" x-text="selectedTicket ? selectedTicket['AI Priority Reason'] : ''"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <?!= include('AppJavaScript'); ?>
+  </body>
+</html>

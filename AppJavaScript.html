@@ -1,0 +1,222 @@
+<script>
+  function helpdeskApp() {
+    return {
+      loading: true,
+      view: 'dashboard',
+      selectedTicket: null,
+      banner: { message: '', success: true },
+      state: {
+        app: {},
+        user: {},
+        dashboard: {},
+        tickets: [],
+        lookups: {
+          statuses: ['All'],
+          priorities: ['All'],
+          categories: [],
+          impactLevels: ['Low', 'Medium', 'High', 'Critical']
+        }
+      },
+      filters: {
+        search: '',
+        status: 'All',
+        priority: 'All'
+      },
+      form: {
+        requesterName: '',
+        requesterEmail: '',
+        department: '',
+        location: '',
+        category: 'Access',
+        subject: '',
+        description: '',
+        impact: 'Medium',
+        urgency: 'Medium',
+        attachmentUrls: ''
+      },
+
+      init() {
+        this.fetchInitialState();
+      },
+
+      fetchInitialState() {
+        this.loading = true;
+        google.script.run
+          .withSuccessHandler((result) => {
+            this.state = result;
+            this.form.requesterName = result.user.name || '';
+            this.form.requesterEmail = result.user.email || '';
+            this.form.department = result.user.department || '';
+            this.loading = false;
+          })
+          .withFailureHandler((error) => {
+            this.showBanner(error.message || 'Unable to load app data.', false);
+            this.loading = false;
+          })
+          .getInitialState();
+      },
+
+      refreshData() {
+        this.loadTickets();
+        google.script.run
+          .withSuccessHandler((dashboard) => {
+            this.state.dashboard = dashboard;
+          })
+          .withFailureHandler((error) => {
+            this.showBanner(error.message || 'Unable to refresh dashboard.', false);
+          })
+          .getDashboardData();
+      },
+
+      loadTickets() {
+        google.script.run
+          .withSuccessHandler((tickets) => {
+            this.state.tickets = tickets;
+          })
+          .withFailureHandler((error) => {
+            this.showBanner(error.message || 'Unable to load tickets.', false);
+          })
+          .getTickets(this.filters);
+      },
+
+      submitTicket() {
+        google.script.run
+          .withSuccessHandler((response) => {
+            this.state.dashboard = response.dashboard;
+            this.state.tickets.unshift(response.ticket);
+            this.resetForm();
+            this.view = 'tickets';
+            this.showBanner('Ticket created: ' + response.ticket['Ticket ID'], true);
+          })
+          .withFailureHandler((error) => {
+            this.showBanner(error.message || 'Ticket creation failed.', false);
+          })
+          .createTicket(this.form);
+      },
+
+      quickStatusUpdate(ticketId, status) {
+        if (!status) {
+          return;
+        }
+
+        const notes = window.prompt('Add an update note for ' + ticketId, '') || '';
+        google.script.run
+          .withSuccessHandler((response) => {
+            this.replaceTicket(response.ticket);
+            this.state.dashboard = response.dashboard;
+            this.showBanner('Updated ' + ticketId + ' to ' + response.ticket.Status, true);
+          })
+          .withFailureHandler((error) => {
+            this.showBanner(error.message || 'Status update failed.', false);
+          })
+          .updateTicketStatus(ticketId, {
+            status: status,
+            notes: notes
+          });
+      },
+
+      exportData() {
+        google.script.run
+          .withSuccessHandler((result) => {
+            this.showBanner('Export complete. CSV: ' + result.csvFileUrl, true);
+          })
+          .withFailureHandler((error) => {
+            this.showBanner(error.message || 'Export failed.', false);
+          })
+          .exportTicketsCsv(this.filters);
+      },
+
+      runSetup() {
+        google.script.run
+          .withSuccessHandler(() => {
+            this.showBanner('Setup completed. Sheets and Drive folders are ready.', true);
+            this.refreshData();
+          })
+          .withFailureHandler((error) => {
+            this.showBanner(error.message || 'Setup failed.', false);
+          })
+          .bootstrapHelpdesk();
+      },
+
+      replaceTicket(updatedTicket) {
+        this.state.tickets = this.state.tickets.map((ticket) => {
+          return ticket['Ticket ID'] === updatedTicket['Ticket ID'] ? updatedTicket : ticket;
+        });
+        if (this.selectedTicket && this.selectedTicket['Ticket ID'] === updatedTicket['Ticket ID']) {
+          this.selectedTicket = updatedTicket;
+        }
+      },
+
+      openTicketDetails(ticket) {
+        this.selectedTicket = ticket;
+      },
+
+      resetForm() {
+        this.form.category = (this.state.lookups.categories || [])[0] || 'Access';
+        this.form.subject = '';
+        this.form.description = '';
+        this.form.location = '';
+        this.form.impact = 'Medium';
+        this.form.urgency = 'Medium';
+        this.form.attachmentUrls = '';
+      },
+
+      showBanner(message, success) {
+        this.banner = { message: message, success: success };
+        window.clearTimeout(this.bannerTimeout);
+        this.bannerTimeout = window.setTimeout(() => {
+          this.banner.message = '';
+        }, 4500);
+      },
+
+      dashboardCards() {
+        const dashboard = this.state.dashboard || {};
+        return [
+          { label: 'Total Tickets', value: dashboard.totalTickets || 0 },
+          { label: 'Open Tickets', value: dashboard.openTickets || 0 },
+          { label: 'Critical', value: dashboard.criticalTickets || 0 },
+          { label: 'Assigned To Me', value: dashboard.assignedToMe || 0 },
+          { label: 'Resolved', value: dashboard.resolvedThisView || 0 }
+        ];
+      },
+
+      navClass(tab) {
+        return this.view === tab
+          ? 'bg-teal-50 text-teal-800 border border-teal-200'
+          : 'border border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900';
+      },
+
+      pageTitle() {
+        if (this.view === 'new-ticket') {
+          return 'Raise IT Ticket';
+        }
+        if (this.view === 'tickets') {
+          return 'Ticket Queue';
+        }
+        if (this.view === 'setup-guide') {
+          return 'Setup Guide';
+        }
+        if (this.view === 'user-guide') {
+          return 'User Guide';
+        }
+        if (this.view === 'admin-guide') {
+          return 'Admin Guide';
+        }
+        return 'Helpdesk Dashboard';
+      },
+
+      priorityBadgeClass(priority) {
+        if (priority === 'Critical') {
+          return 'bg-rose-100 text-rose-700';
+        }
+        if (priority === 'High') {
+          return 'bg-amber-100 text-amber-700';
+        }
+        if (priority === 'Medium') {
+          return 'bg-sky-100 text-sky-700';
+        }
+        return 'bg-emerald-100 text-emerald-700';
+      }
+    };
+  }
+</script>

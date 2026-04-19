@@ -1,0 +1,50 @@
+<div class="rounded-md border border-slate-200 bg-white">
+  <div class="border-b border-slate-200 px-5 py-4">
+    <h3 class="text-base font-semibold text-slate-900">Admin Guide</h3>
+    <p class="mt-1 text-sm text-slate-500">Set up the workbook, manage users, connect automation, and monitor logs.</p>
+  </div>
+  <div class="space-y-6 px-5 py-5 text-sm text-slate-700">
+    <section>
+      <h4 class="text-sm font-semibold text-slate-900">Initial Setup</h4>
+      <ol class="mt-2 list-decimal space-y-2 pl-5 text-slate-600">
+        <li>Bind the script to the target spreadsheet.</li>
+        <li>Add the provided <code>.js</code>, <code>.html</code>, and <code>appsscript.json</code> files.</li>
+        <li>Run <code>bootstrapHelpdesk()</code>.</li>
+        <li>Review the created tabs: <code>Config</code>, <code>Users</code>, <code>Tickets</code>, <code>Audit Logs</code>, and <code>&lt;ToolName&gt;_appLogs</code>.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h4 class="text-sm font-semibold text-slate-900">Config Sheet</h4>
+      <div class="mt-2 grid gap-2 sm:grid-cols-2 text-slate-600">
+        <p><code>TOOL_NAME</code></p>
+        <p><code>COMPANY_NAME</code></p>
+        <p><code>ADMIN_EMAILS</code></p>
+        <p><code>MANAGER_EMAILS</code></p>
+        <p><code>IT_QUEUE_EMAILS</code></p>
+        <p><code>CHAT_WEBHOOK_URL</code></p>
+        <p><code>GEMINI_API_KEY</code></p>
+        <p><code>WEB_APP_URL</code></p>
+      </div>
+    </section>
+
+    <section>
+      <h4 class="text-sm font-semibold text-slate-900">Users Sheet</h4>
+      <p class="mt-2 text-slate-600">Use the <code>Users</code> tab to manage access and default assignees. Mark IT technicians with <code>Department = IT</code> and <code>Default Assignee = TRUE</code>.</p>
+    </section>
+
+    <section>
+      <h4 class="text-sm font-semibold text-slate-900">Trigger Setup</h4>
+      <p class="mt-2 text-slate-600">Run <code>installHelpdeskAutomation()</code> after the Google Form response sheet is connected to this spreadsheet. That installs the spreadsheet form submit trigger for <code>processFormSubmission(e)</code>.</p>
+    </section>
+
+    <section>
+      <h4 class="text-sm font-semibold text-slate-900">Logs and Export</h4>
+      <ul class="mt-2 space-y-2 text-slate-600">
+        <li>Business activity logs live in <code>Audit Logs</code>.</li>
+        <li>Application warnings and errors live in <code>&lt;ToolName&gt;_appLogs</code>.</li>
+        <li>Managers and admins can export ticket data from the app into the Drive <code>Exports</code> folder.</li>
+      </ul>
+    </section>
+  </div>
+</div>

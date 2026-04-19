@@ -1,0 +1,73 @@
+<div class="rounded-md border border-slate-200 bg-white">
+  <div class="border-b border-slate-200 px-5 py-4">
+    <h3 class="text-base font-semibold text-slate-900">IT Helpdesk Setup</h3>
+    <p class="mt-1 text-sm text-slate-500">Google Apps Script starter for Google Forms, Sheets, Gmail, Google Chat, Drive, and Gemini.</p>
+  </div>
+  <div class="space-y-6 px-5 py-5 text-sm text-slate-700">
+    <section>
+      <h4 class="text-sm font-semibold text-slate-900">Files</h4>
+      <ul class="mt-2 space-y-2 text-slate-600">
+        <li><code>Code.js</code> entry points, triggers, web app actions</li>
+        <li><code>AuthService.js</code> user lookup and role checks</li>
+        <li><code>ConfigService.js</code> constants, config rows, cache helpers</li>
+        <li><code>DataService.js</code> sheet structure, ticket CRUD, exports, Drive folders</li>
+        <li><code>GeminiService.js</code> Gemini-based priority scoring with fallback rules</li>
+        <li><code>NotificationService.js</code> Gmail and Google Chat notifications</li>
+        <li><code>LoggingService.js</code> sheet logging and error alerts</li>
+        <li><code>Utils.js</code> shared helpers</li>
+      </ul>
+    </section>
+
+    <section>
+      <h4 class="text-sm font-semibold text-slate-900">Quick Setup</h4>
+      <ol class="mt-2 list-decimal space-y-2 pl-5 text-slate-600">
+        <li>Create or open the Google Sheet that will act as the database.</li>
+        <li>Open Apps Script from that sheet and add these project files.</li>
+        <li>Run <code>bootstrapHelpdesk()</code> once.</li>
+        <li>Fill the <code>Config</code> sheet values for admins, managers, IT queue, Chat webhook, and Gemini API key.</li>
+        <li>Add your IT team and employees to the <code>Users</code> sheet.</li>
+        <li>Optionally run <code>seedSampleData()</code>.</li>
+        <li>Deploy as a web app.</li>
+        <li>Run <code>installHelpdeskAutomation()</code> after your Google Form writes to the same spreadsheet.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h4 class="text-sm font-semibold text-slate-900">Suggested Google Form Fields</h4>
+      <div class="mt-2 grid gap-2 sm:grid-cols-2 text-slate-600">
+        <p>Requester Name</p>
+        <p>Requester Email</p>
+        <p>Department</p>
+        <p>Location</p>
+        <p>Category</p>
+        <p>Subject</p>
+        <p>Description</p>
+        <p>Impact</p>
+        <p>Urgency</p>
+        <p>Attachment URLs</p>
+      </div>
+    </section>
+
+    <section>
+      <h4 class="text-sm font-semibold text-slate-900">Required Permissions</h4>
+      <ul class="mt-2 space-y-2 text-slate-600">
+        <li>Google Sheets read and write</li>
+        <li>Google Drive create, read, and write</li>
+        <li>Gmail send</li>
+        <li>External requests for Gemini and Google Chat</li>
+        <li>Installable trigger access</li>
+        <li>Signed-in user email access for role checks</li>
+      </ul>
+    </section>
+
+    <section>
+      <h4 class="text-sm font-semibold text-slate-900">Credentials To Add</h4>
+      <ul class="mt-2 space-y-2 text-slate-600">
+        <li>Gemini API key from Google AI Studio</li>
+        <li>Google Chat incoming webhook URL</li>
+        <li>Real admin, manager, and IT queue email addresses</li>
+        <li>Deployed web app URL in <code>WEB_APP_URL</code></li>
+      </ul>
+    </section>
+  </div>
+</div>
